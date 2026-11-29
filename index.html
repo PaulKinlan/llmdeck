@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      name="description"
+      content="LLM Deck — Compare OpenAI, Anthropic, Google Gemini, and Cloudflare Workers AI models side-by-side in real time."
+    />
+    <title>LLM Deck — Side-by-Side AI Model Studio</title>
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%238b5cf6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 11h14M9 16h10M9 21h14' stroke='white' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+    <script>
+      {
+        const saved = localStorage.getItem("llmdeck-color-scheme");
+        if (saved === "light" || saved === "dark") {
+          const meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute("content", saved);
+          document.documentElement.dataset.theme = saved;
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a href="#columns-container" class="skip-link">Skip to model comparisons</a>
+    <div id="sr-status" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+    <div class="app-shell">
+      <!-- Top Header -->
+      <header class="top-header">
+        <div class="header-left">
+          <a href="/" class="brand" id="brand-link">
+            <span class="brand-mark" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="4" width="5" height="16" rx="1.5" />
+                <rect x="10" y="4" width="5" height="16" rx="1.5" />
+                <rect x="17" y="4" width="4" height="16" rx="1.5" />
+              </svg>
+            </span>
+            <span class="brand-text">
+              <span class="brand-title">LLM Deck</span>
+              <span class="brand-subtitle">Multi-Model Eval Studio</span>
+            </span>
+          </a>
+
+          <div class="deck-pill" aria-label="Active models">
+            <span class="provider-dots" aria-hidden="true">
+              <span class="dot dot-openai"></span>
+              <span class="dot dot-anthropic"></span>
+              <span class="dot dot-google"></span>
+              <span class="dot dot-workers"></span>
+            </span>
+            <span id="column-count">4 models</span>
+          </div>
+        </div>
+
+        <nav class="header-actions" aria-label="Workspace actions">
+          <button type="button" id="btn-add-column" class="btn btn-secondary">
+            <span class="btn-icon" aria-hidden="true">+</span>
+            <span class="btn-label">Add Model</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-system-prompt"
+            class="btn btn-ghost"
+            aria-expanded="false"
+            aria-controls="system-prompt-bar"
+          >
+            <span class="btn-label">System</span>
+            <span id="system-prompt-dot" class="indicator-dot hidden" aria-hidden="true"></span>
+          </button>
+
+          <button type="button" id="btn-judge" class="btn btn-ghost" disabled title="Compare completed responses with an AI Judge">
+            <span class="btn-label">Judge</span>
+          </button>
+
+          <button type="button" id="btn-save-share" class="btn btn-ghost" disabled title="Save comparison to D1 and get a public share link">
+            <span class="btn-label">Share</span>
+          </button>
+
+          <button type="button" id="btn-history" class="btn btn-ghost" title="View saved comparisons">
+            <span class="btn-label">History</span>
+          </button>
+
+          <button type="button" id="btn-refresh-models" class="btn btn-ghost" title="Probe live models from configured providers">
+            <span class="btn-label">Refresh Models</span>
+          </button>
+
+          <button type="button" id="btn-clear-all" class="btn btn-ghost btn-danger-hover" title="Clear conversation and start fresh">
+            <span class="btn-label">Clear</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-theme-toggle"
+            class="btn btn-icon-only"
+            aria-label="Switch color theme"
+            title="Switch color theme"
+          ></button>
+
+          <button
+            type="button"
+            id="btn-sign-out"
+            class="btn btn-icon-only hidden"
+            aria-label="Sign out"
+            title="Sign out"
+          ></button>
+        </nav>
+      </header>
+
+      <!-- Shared Read-Only Banner (shown on /r/:id) -->
+      <section id="shared-banner" class="shared-banner hidden" aria-label="Shared comparison details">
+        <div class="shared-banner-inner">
+          <div class="shared-banner-meta">
+            <span class="badge badge-accent">Shared Comparison</span>
+            <strong id="shared-title"></strong>
+            <span id="shared-date" class="muted-text"></span>
+          </div>
+          <div class="shared-banner-actions">
+            <button type="button" id="btn-shared-copy-md" class="btn btn-ghost btn-sm">Copy Markdown</button>
+            <button type="button" id="btn-shared-export-json" class="btn btn-ghost btn-sm">JSON</button>
+            <a href="/" class="btn btn-primary btn-sm">Open Live Deck</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Collapsible System Prompt Bar -->
+      <section id="system-prompt-bar" class="system-bar hidden" aria-label="System prompt settings">
+        <div class="system-bar-inner">
+          <div class="system-bar-header">
+            <label for="system-prompt-input" class="field-label">System Prompt (sent to all models)</label>
+            <div class="system-bar-presets">
+              <button type="button" class="chip chip-sm" data-sys="Be concise, direct, and accurate. Prefer concrete examples over generic advice.">Concise</button>
+              <button type="button" class="chip chip-sm" data-sys="You are a principal software engineer. Prioritize correctness, edge cases, security, and idiomatic TypeScript.">Principal Eng</button>
+              <button type="button" class="chip chip-sm" data-sys="Explain step by step with crystal clarity, then summarize the key takeaway in 2 bullets.">Teacher</button>
+              <button type="button" class="chip chip-sm" data-sys="">Clear</button>
+            </div>
+          </div>
+          <textarea
+            id="system-prompt-input"
+            class="system-textarea"
+            rows="2"
+            placeholder="Optional system instruction applied across every column..."
+          ></textarea>
+        </div>
+      </section>
+
+      <!-- Mobile Quick Column Tabs -->
+      <div id="mobile-tabs" class="mobile-tabs" role="tablist" aria-label="Jump to model column"></div>
+
+      <!-- AI Judge Summary Banner (when verdict exists) -->
+      <section id="judge-banner" class="judge-banner hidden" aria-label="AI Judge synthesis">
+        <div class="judge-banner-header">
+          <div class="judge-banner-title">
+            <span class="badge badge-judge">AI Judge</span>
+            <span id="judge-banner-model" class="muted-text"></span>
+          </div>
+          <div class="judge-banner-actions">
+            <button type="button" id="btn-judge-open" class="btn btn-ghost btn-sm">Inspect Verdict</button>
+            <button type="button" id="btn-judge-dismiss" class="btn btn-ghost btn-sm" aria-label="Hide judge summary">Hide</button>
+          </div>
+        </div>
+        <div id="judge-banner-preview" class="judge-banner-preview prose"></div>
+      </section>
+
+      <!-- Main Comparison Deck -->
+      <main id="columns-container" class="deck-grid" aria-label="Model comparison deck"></main>
+
+      <!-- Composer Footer -->
+      <footer id="composer-footer" class="composer-footer">
+        <div class="composer-inner">
+          <div id="preset-row" class="preset-row" aria-label="Preset evaluation prompts"></div>
+
+          <div class="composer-box">
+            <label for="global-input" class="sr-only">Prompt to compare across all models</label>
+            <textarea
+              id="global-input"
+              class="composer-textarea"
+              rows="1"
+              placeholder="Enter a prompt to compare models side-by-side..."
+            ></textarea>
+            <div class="composer-controls">
+              <div class="composer-hints">
+                <span id="turn-badge" class="turn-badge hidden"></span>
+                <span class="shortcut-hint">
+                  <kbd>Cmd</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> to send
+                </span>
+              </div>
+              <div class="composer-buttons">
+                <button type="button" id="btn-stop-all" class="btn btn-danger hidden">Stop All</button>
+                <button type="button" id="btn-send" class="btn btn-primary">
+                  <span id="send-btn-label">Send to All</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Native Auth Dialog (no light-dismiss when token required) -->
+    <dialog id="auth-dialog" class="modal-dialog modal-sm" closedby="none" aria-labelledby="auth-dialog-title">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h2 id="auth-dialog-title">Unlock LLM Deck</h2>
+            <p class="muted-text">Enter your access token to start a secure HttpOnly session.</p>
+          </div>
+        </div>
+        <form id="auth-form" class="modal-body">
+          <div class="field-group">
+            <label for="token-input" class="field-label">Access Token</label>
+            <input
+              type="password"
+              id="token-input"
+              class="text-input"
+              autocomplete="current-password"
+              placeholder="Paste access token..."
+              required
+            />
+          </div>
+          <p id="auth-error" class="form-error hidden" role="alert"></p>
+          <div class="modal-footer">
+            <button type="submit" id="auth-submit-btn" class="btn btn-primary btn-full">Unlock Workspace</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+
+    <!-- Full-screen Expand Column Dialog -->
+    <dialog id="expand-dialog" class="modal-dialog modal-xl" closedby="any" aria-labelledby="expand-dialog-title">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h2 id="expand-dialog-title">Model Response</h2>
+            <p id="expand-dialog-meta" class="muted-text"></p>
+          </div>
+          <div class="modal-header-actions">
+            <button type="button" id="btn-expand-copy" class="btn btn-ghost btn-sm">Copy Markdown</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="expand-dialog">Close</button>
+          </div>
+        </div>
+        <div id="expand-dialog-body" class="modal-body modal-scroll"></div>
+      </div>
+    </dialog>
+
+    <!-- AI Judge Dialog -->
+    <dialog id="judge-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="judge-dialog-title">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h2 id="judge-dialog-title">AI Judge &amp; Synthesis</h2>
+            <p class="muted-text">Evaluate all model responses side-by-side with an impartial judge model.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="judge-dialog">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="judge-picker-row">
+            <div class="field-group">
+              <label for="judge-provider" class="field-label">Judge Provider</label>
+              <select id="judge-provider" class="select-input"></select>
+            </div>
+            <div class="field-group">
+              <label for="judge-model" class="field-label">Judge Model</label>
+              <select id="judge-model" class="select-input"></select>
+            </div>
+            <div class="judge-run-wrap">
+              <button type="button" id="btn-run-judge" class="btn btn-primary">Run Evaluation</button>
+            </div>
+          </div>
+          <div id="judge-output" class="judge-output prose">
+            <p class="muted-text">Choose a judge model and click <strong>Run Evaluation</strong> to compare accuracy, depth, clarity, and latency across all columns.</p>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" id="btn-judge-copy" class="btn btn-ghost btn-sm" disabled>Copy Verdict</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-close-dialog="judge-dialog">Done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- History Dialog (D1 Runs) -->
+    <dialog id="history-dialog" class="modal-dialog modal-lg" closedby="any" aria-labelledby="history-dialog-title">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h2 id="history-dialog-title">Saved Comparisons</h2>
+            <p class="muted-text">Persisted in Cloudflare D1. Click any run to reload it or copy its public link.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="history-dialog">Close</button>
+        </div>
+        <div id="history-list" class="modal-body modal-scroll history-list"></div>
+      </div>
+    </dialog>
+
+    <!-- Share & Export Dialog -->
+    <dialog id="share-dialog" class="modal-dialog modal-md" closedby="any" aria-labelledby="share-dialog-title">
+      <div class="modal-content">
+        <div class="modal-header">
+          <div>
+            <h2 id="share-dialog-title">Share &amp; Export Comparison</h2>
+            <p class="muted-text">Anyone with this link can view the saved comparison read-only.</p>
+          </div>
+          <button type="button" class="btn btn-ghost btn-sm" data-close-dialog="share-dialog">Close</button>
+        </div>
+        <div class="modal-body">
+          <div class="field-group">
+            <label for="share-url-input" class="field-label">Public Permalink</label>
+            <div class="copy-input-row">
+              <input type="text" id="share-url-input" class="text-input mono" readonly />
+              <button type="button" id="btn-copy-share-url" class="btn btn-primary">Copy Link</button>
+            </div>
+          </div>
+          <div class="share-export-actions">
+            <a id="share-open-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">Open Permalink</a>
+            <button type="button" id="btn-export-markdown" class="btn btn-ghost btn-sm">Copy Full Markdown</button>
+            <button type="button" id="btn-export-json" class="btn btn-ghost btn-sm">Download JSON</button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>

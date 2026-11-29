@@ -1,0 +1,32 @@
+{
+  "name": "llmdeck",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "deploy": "vite build && wrangler deploy",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "cf-typegen": "wrangler types",
+    "db:migrate:local": "wrangler d1 migrations apply llmdeck-db --local",
+    "db:migrate:remote": "wrangler d1 migrations apply llmdeck-db --remote"
+  },
+  "dependencies": {
+    "dompurify": "^3.2.6",
+    "highlight.js": "^11.11.1",
+    "hono": "^4.8.3",
+    "marked": "^16.0.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.9.0",
+    "@types/node": "^22.0.0",
+    "happy-dom": "^18.0.1",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.6",
+    "vitest": "^3.2.4",
+    "wrangler": "^4.23.0"
+  }
+}
